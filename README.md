@@ -130,7 +130,9 @@ StatsD clients can send UDP metrics to `localhost:8125`.
 
 ## Operational Notes
 
-- Grafana waits for PostgreSQL health before starting.
+- Prometheus, Loki, Tempo, PostgreSQL, and Grafana have health checks, shown by `docker compose ps`.
+- Grafana waits for PostgreSQL, Prometheus, Loki, and Tempo to be healthy before starting. The collector waits for Prometheus, Loki, and Tempo.
+- Loki and Tempo report ready only about 15 seconds after their first readiness check, so a full start takes around 30 seconds.
 - Config files under `config/` are bind-mounted read-only into containers.
 - Prometheus, Loki, Tempo, PostgreSQL, and Grafana plugins use named Docker volumes so their data survives normal container recreation.
 - If you change service names, ports, or internal endpoints, update every config file that references them.
@@ -151,6 +153,8 @@ docker compose logs grafana
 docker compose logs postgres
 docker compose logs otel-collector
 ```
+
+If Grafana or the collector does not start, run `docker compose ps` and check the logs of any service that is not healthy.
 
 If Grafana starts but telemetry does not appear:
 
