@@ -29,7 +29,7 @@ processors:
     timeout: 2s
 
 exporters:
-  otlp/tempo:
+  otlp_grpc/tempo:
     endpoint: tempo:4317
     tls:
       insecure: true
@@ -48,7 +48,7 @@ service:
     traces:
       receivers: [ otlp ]
       processors: [ memory_limiter, resourcedetection/system, batch ]
-      exporters: [ otlp/tempo ]
+      exporters: [ otlp_grpc/tempo ]
     metrics/otlp:
       receivers: [ otlp ]
       processors: [ memory_limiter, resourcedetection/system, batch ]
