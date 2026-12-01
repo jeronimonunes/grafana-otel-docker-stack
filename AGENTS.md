@@ -10,7 +10,7 @@ Use this file for project-specific operating guidance. Read the config files dir
 
 - Main entrypoint: [docker-compose.yml](./docker-compose.yml)
 - Collector config: [config/otelcol.yml](./config/otelcol.yml)
-- Prometheus scrape config: [config/prometheus.yml](./config/prometheus.yml)
+- Prometheus OTLP ingestion and TSDB config: [config/prometheus.yml](./config/prometheus.yml)
 - Loki config: [config/loki.yml](./config/loki.yml)
 - Tempo config: [config/tempo.yml](./config/tempo.yml)
 - Grafana datasource provisioning: [config/grafana/provisioning/datasources/datasources.yml](./config/grafana/provisioning/datasources/datasources.yml)
@@ -25,13 +25,13 @@ Use this file for project-specific operating guidance. Read the config files dir
 
 ## Architecture
 
-- `otel-collector` is the ingestion entrypoint for OTLP over gRPC on `4317` and OTLP over HTTP on `4318`.
+- `otel-collector` is the ingestion entrypoint for OTLP over gRPC on `4317`, OTLP over HTTP on `4318`, and for StatsD over UDP on `8125`.
 - The collector fans out telemetry by signal type:
   - traces -> Tempo via OTLP gRPC
   - logs -> Loki via OTLP HTTP
-  - metrics -> Prometheus by exposing a scrape target on `9464`
+  - metrics (OTLP and StatsD) -> Prometheus via OTLP HTTP
 - In the `metrics/otlp` pipeline, processor order matters: `batch`, `transform/delta-arrival-time`, `deltatocumulative`, `interval`. Changing it can drop delta points.
-- Prometheus scrapes only the collector endpoint defined in [config/prometheus.yml](./config/prometheus.yml).
+- Prometheus has no scrape targets: it receives metrics through its OTLP receiver, configured in [config/prometheus.yml](./config/prometheus.yml).
 - Grafana stores its application data in the `postgres` service, not in the container filesystem.
 - Grafana is pre-provisioned with Prometheus, Loki, and Tempo datasources; datasource changes should usually be made in the provisioning YAML, not through the UI.
 
