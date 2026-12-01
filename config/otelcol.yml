@@ -22,7 +22,55 @@ processors:
     detectors: [system]
     timeout: 2s
     override: false
+  # Prometheus' OTLP receiver rejects delta counters, so they become cumulative
+  # series here. Cumulative metrics pass through untouched.
   deltatocumulative:
+    max_stale: 1h
+  # deltatocumulative drops a point older than the last one of its stream. When
+  # several processes feed one counter, their points arrive interleaved, so each
+  # delta point is stamped with its arrival time, after batch, to stay in order.
+  transform/delta-arrival-time:
+    error_mode: ignore
+    metric_statements:
+      - context: datapoint
+        conditions:
+          - "metric.aggregation_temporality == AGGREGATION_TEMPORALITY_DELTA"
+        statements:
+          - "set(start_time, Now())"
+          - "set(time, Now())"
+  # deltatocumulative outputs one point per point received; Prometheus rejects
+  # those in the same millisecond as duplicates. Only the last point of each
+  # cumulative stream goes on, every 5s.
+  interval:
+    interval: 5s
+    pass_through:
+      gauge: true
+      summary: true
+  # Command lines may carry secrets and have high cardinality.
+  transform/logs-unset-command-attributes:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - "delete_key(resource.attributes, \"process.command_args\")"
+          - "delete_key(resource.attributes, \"process.command_line\")"
+          - "delete_key(resource.attributes, \"process.executable.path\")"
+  transform/traces-unset-command-attributes:
+    error_mode: ignore
+    trace_statements:
+      - context: resource
+        statements:
+          - "delete_key(resource.attributes, \"process.command_args\")"
+          - "delete_key(resource.attributes, \"process.command_line\")"
+          - "delete_key(resource.attributes, \"process.executable.path\")"
+  transform/metrics-unset-command-attributes:
+    error_mode: ignore
+    metric_statements:
+      - context: resource
+        statements:
+          - "delete_key(resource.attributes, \"process.command_args\")"
+          - "delete_key(resource.attributes, \"process.command_line\")"
+          - "delete_key(resource.attributes, \"process.executable.path\")"
   batch:
     send_batch_size: 512
     send_batch_max_size: 1024
@@ -43,15 +91,15 @@ service:
   pipelines:
     logs:
       receivers: [ otlp ]
-      processors: [ memory_limiter, resourcedetection/system, batch ]
+      processors: [ memory_limiter, resourcedetection/system, transform/logs-unset-command-attributes, batch ]
       exporters: [ otlp_http/loki ]
     traces:
       receivers: [ otlp ]
-      processors: [ memory_limiter, resourcedetection/system, batch ]
+      processors: [ memory_limiter, resourcedetection/system, transform/traces-unset-command-attributes, batch ]
       exporters: [ otlp_grpc/tempo ]
     metrics/otlp:
       receivers: [ otlp ]
-      processors: [ memory_limiter, resourcedetection/system, batch ]
+      processors: [ memory_limiter, resourcedetection/system, transform/metrics-unset-command-attributes, batch, transform/delta-arrival-time, deltatocumulative, interval ]
       exporters: [ otlp_http/prometheus ]
     metrics/statsd:
       receivers: [ statsd ]

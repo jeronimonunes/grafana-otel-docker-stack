@@ -38,6 +38,13 @@ Signal routing in this repo:
 - logs -> Loki
 - metrics from OTLP and StatsD -> Prometheus OTLP HTTP ingestion endpoint
 
+### Collector processing
+
+- Command line attributes (`process.command_args`, `process.command_line`, and `process.executable.path`) are removed from OTLP logs, traces, and metrics, because they may carry secrets.
+- OTLP delta metrics are stamped with their arrival time and converted to cumulative, because Prometheus does not accept them as deltas. Cumulative metrics keep their own timestamps.
+- OTLP cumulative metrics, including converted deltas, are sent to Prometheus every 5 seconds, keeping only the last point of each series. Gauges and summaries pass through.
+- A delta series with no new points for 1 hour is forgotten and restarts from zero.
+
 ## Quick Start
 
 Prerequisites:
