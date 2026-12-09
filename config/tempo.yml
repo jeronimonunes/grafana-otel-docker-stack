@@ -10,6 +10,10 @@ distributor:
           max_recv_msg_size_mib: 16
         http:
 
+ingester:
+  lifecycler:
+    min_ready_duration: 0s
+
 storage:
   trace:
     backend: local
