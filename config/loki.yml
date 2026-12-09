@@ -20,9 +20,6 @@ ingester:
   lifecycler:
     min_ready_duration: 0s
 
-frontend:
-  scheduler_dns_lookup_period: 1s
-
 schema_config:
   configs:
     - from: 2024-01-01
